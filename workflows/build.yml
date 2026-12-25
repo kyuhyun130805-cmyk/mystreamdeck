@@ -1,0 +1,40 @@
+name: build
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  windows-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --noconsole --name MyStreamDeck --add-data "ipad;ipad" deck_server.py
+        working-directory: windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyStreamDeck-windows-exe
+          path: windows/dist/MyStreamDeck.exe
+
+  ios-ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+        working-directory: ios
+      - name: Build unsigned app
+        working-directory: ios
+        run: |
+          xcodebuild -project MyStreamDeck.xcodeproj -scheme MyStreamDeck \
+            -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/MyStreamDeck.app Payload/
+          zip -qr MyStreamDeck.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyStreamDeck-ios-ipa
+          path: ios/MyStreamDeck.ipa
